@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Personal settings and logs created at runtime
+termvideo_settings.json
+termvideo_error.log
+
+# Video files (keep the repo small; share demos as a GIF in docs/)
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
