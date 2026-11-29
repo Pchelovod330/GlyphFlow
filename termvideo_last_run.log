@@ -1,0 +1,22 @@
+15:48:50  start: C:\Zvzd\5f20981e7893544b08f6b39fac63d387_720w.mp4
+15:48:50  opened 720x486 @ 30 fps, frames=326, image=False; pygame 2.6.1, opencv 5.1.0
+15:48:50  window (1517, 1024), frame=0, ontop=1, intro=1
+15:48:50  first frame drawn
+15:48:51  set_mode: height 948, frame=0
+15:48:51  set_mode: height 812, frame=0
+15:48:51  intro finished (fade=True)
+15:48:51  set_mode: height 751, frame=0
+15:48:51  set_mode: height 695, frame=0
+15:48:51  set_mode: height 643, frame=0
+15:48:51  set_mode: height 595, frame=0
+15:48:51  set_mode: height 550, frame=0
+15:48:52  set_mode: height 594, frame=0
+15:48:52  set_mode: height 641, frame=0
+15:48:52  set_mode: height 692, frame=0
+15:48:52  set_mode: height 747, frame=0
+15:48:52  set_mode: height 806, frame=0
+15:48:52  set_mode: height 870, frame=0
+15:48:52  set_mode: height 939, frame=0
+15:48:53  set_mode: height 869, frame=0
+15:48:53  set_mode: height 804, frame=0
+15:49:15  exit: Q key

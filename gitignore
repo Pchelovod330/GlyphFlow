@@ -20,3 +20,7 @@ termvideo_error.log
 .idea/
 Thumbs.db
 .DS_Store
+
+# Diagnostics of the last window-mode run
+termvideo_last_run.log
+termvideo_crash.log

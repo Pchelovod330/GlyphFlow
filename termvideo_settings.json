@@ -1,6 +1,10 @@
 {
   "font_size": 13,
   "brightness": 1.0,
-  "glow": 3.0,
-  "height": 1024
+  "glow": 1.0,
+  "height": 1024,
+  "black_cutoff": 50,
+  "frame": 0,
+  "ontop": 1,
+  "intro": 1
 }
