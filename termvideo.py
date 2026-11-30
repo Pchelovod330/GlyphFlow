@@ -291,7 +291,9 @@ DEFAULTS = {"font_size": 8, "brightness": 1.0, "glow": 0.8, "height": 0,   # hei
             "black_cutoff": 16,      # pixels this dark (0-255) or darker stay empty / pure black
             "frame": 0,              # window mode: 1 = normal title bar, 0 = borderless
             "ontop": 0,              # window mode: 1 = always on top of other windows
-            "intro": 1}              # window mode: 1 = smooth appearance animation
+            "intro": 1,              # window mode: 1 = smooth appearance animation
+            "japanese": 0,           # window mode / export: 1 = draw with Japanese characters
+            "charset": "kanji"}      # which kind when japanese is on: kanji | katakana | hiragana | mix
 
 
 def load_settings():
@@ -336,6 +338,95 @@ def build_atlas(pygame, ramp, font_size):
     return atlas, cw, ch
 
 
+JP_KINDS = ("kanji", "katakana", "hiragana", "mix")
+CHARSETS = ("ascii",) + JP_KINDS
+JP_FONTS = ("msgothic,meiryo,yugothic,msmincho,yumin,notosansmonocjkjp,notosanscjkjp,notosansjp,"
+            "takaoexgothic,ipagothic,ipaexgothic,hiraginokakugothicpro")
+JP_POOLS = {
+    "katakana": "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン"
+                "ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポー・ッャュョ",
+    "hiragana": "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"
+                "がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ",
+    "kanji": "一二三十人入八九力七丁又工口山川木月日火水土王大小中上下刀千子女円止手今夕心文方本田目白石立北出皿矢"
+             "生用耳糸羽虫車金雨青雲音海草星風書魚森語読鳥電道馬魔鬱鑑驚龍難競護響騒纏麗籠贅讃霧離願",
+}
+JP_POOLS["mix"] = JP_POOLS["katakana"] + JP_POOLS["kanji"]
+_JP_CACHE = {}
+
+
+def jp_font_available(pygame):
+    try:
+        return pygame.font.match_font(JP_FONTS) is not None
+    except Exception:
+        return False
+
+
+def build_jp_glyphs(pygame, charset, font_size, count=28):
+    """Japanese glyph set: square cells; characters are picked and ordered by how much ink they
+    have (measured from the real font), so the picture gets a smooth dark -> light gradient.
+    Returns (atlas, cw, ch, ramp) or None when the font can't draw Japanese."""
+    key = (charset, font_size)
+    if key in _JP_CACHE:
+        return _JP_CACHE[key]
+    result = None
+    try:
+        size = max(6, int(round(font_size * 1.4)))        # full-width glyphs need more room
+        font = pygame.font.SysFont(JP_FONTS, size)
+        side = max(4, font.size("日")[0])
+        cw = ch = side
+
+        def cell(c):
+            glyph = font.render(c, True, (255, 255, 255))
+            canvas = pygame.Surface((cw, ch))
+            canvas.fill((0, 0, 0))
+            canvas.blit(glyph, ((cw - glyph.get_width()) // 2, (ch - glyph.get_height()) // 2))
+            return pygame.surfarray.array3d(canvas).max(axis=2).T.astype(np.uint8)
+
+        tofu = [cell("\uE000"), cell("\uFFFF")]           # what a missing glyph looks like
+        cands = []
+        for c in JP_POOLS[charset]:
+            a = cell(c)
+            if any(np.array_equal(a, t) for t in tofu):
+                continue
+            cov = float(a.mean()) / 255.0
+            if cov > 0.01:
+                cands.append((cov, c, a))
+        if len(cands) >= 8:
+            cands.sort(key=lambda x: x[0])
+            picks = np.linspace(0, len(cands) - 1, min(count, len(cands))).round().astype(int)
+            chosen, seen = [], set()
+            for i in picks:
+                if cands[i][1] not in seen:
+                    seen.add(cands[i][1])
+                    chosen.append(cands[i])
+            ramp = " " + "".join(c for _, c, _ in chosen)
+            atlas = np.zeros((len(ramp), ch, cw), dtype=np.uint8)
+            for j, (_, _, a) in enumerate(chosen):
+                atlas[j + 1] = a
+            result = (atlas, cw, ch, ramp)
+    except Exception as e:
+        run_log(f"japanese glyphs failed: {e!r}")
+    _JP_CACHE[key] = result
+    return result
+
+
+def effective_charset(cfg):
+    """'ascii' unless the japanese switch is on."""
+    return cfg["charset"] if cfg["japanese"] else "ascii"
+
+
+def build_glyph_set(pygame, charset, font_size, ascii_ramp):
+    """-> (atlas, cw, ch, ramp). Falls back to ASCII if the system has no Japanese font."""
+    if charset != "ascii" and charset in JP_POOLS:
+        res = build_jp_glyphs(pygame, charset, font_size)
+        if res:
+            return res
+        run_log(f"charset '{charset}': no usable Japanese font found - using ASCII "
+                "(Windows normally has MS Gothic / Meiryo)")
+    atlas, cw, ch = build_atlas(pygame, ascii_ramp, font_size)
+    return atlas, cw, ch, ascii_ramp
+
+
 def num(v, lo, hi, default):
     try:
         return min(hi, max(lo, float(v)))
@@ -356,9 +447,16 @@ def resolve_cfg(args):
         "glow": num(pick(args.glow, "glow"), 0.0, 3.0, DEFAULTS["glow"]),
         "black_cutoff": num(pick(args.black_cutoff, "black_cutoff"), 0, 100, DEFAULTS["black_cutoff"]),
         "frame": int(num(pick(args.frame, "frame"), 0, 1, DEFAULTS["frame"])),
+        "japanese": int(num(pick(args.japanese, "japanese"), 0, 1, DEFAULTS["japanese"])),
+        "charset": (lambda v: v if v in JP_KINDS else DEFAULTS["charset"])(
+            str(pick(args.charset, "charset") or DEFAULTS["charset"]).lower()),
         "ontop": int(num(pick(args.ontop, "ontop"), 0, 1, DEFAULTS["ontop"])),
         "intro": int(num(pick(args.intro, "intro"), 0, 1, DEFAULTS["intro"])),
     }
+    if args.charset:                                  # --charset X on the command line decides by itself
+        cfg["japanese"] = 0 if args.charset == "ascii" else 1
+        if args.charset in JP_KINDS:
+            cfg["charset"] = args.charset
     height = int(num(args.height if args.height else saved.get("height"), 0, 4320, 0))
     return cfg, height
 
@@ -580,10 +678,9 @@ def export_video(args):
 
     cfg, wanted_h = resolve_cfg(args)
     out_h = args.export_height or wanted_h or 1080
-    ramp = args.chars
-    lut = make_lut(ramp)
     pygame.font.init()                               # fonts only - no window is opened
-    atlas, cw, ch = build_atlas(pygame, ramp, cfg["font_size"])
+    atlas, cw, ch, ramp = build_glyph_set(pygame, effective_charset(cfg), cfg["font_size"], args.chars)
+    lut = make_lut(ramp)
     cols = max(2, int(out_h * src_w / src_h) // cw)
     rows = max(2, out_h // ch)
     width, height = cols * cw, rows * ch
@@ -702,7 +799,9 @@ def play_window(args):
     def apply_topmost():
         set_topmost(pygame, bool(cfg["ontop"]))
 
-    atlas, cw, ch = build_atlas(pygame, ramp, cfg["font_size"])
+    ascii_ramp = args.chars
+    atlas, cw, ch, ramp = build_glyph_set(pygame, effective_charset(cfg), cfg["font_size"], ascii_ramp)
+    lut = make_lut(ramp)
     layout_state = {}
 
     def layout(w, h):
@@ -725,6 +824,13 @@ def play_window(args):
     intro = {"pending": bool(cfg["intro"]), "t0": None, "fade": False}
     if intro["pending"]:
         intro["fade"] = set_window_opacity(pygame, 0.0)      # invisible until the first frame
+
+    def rebuild_glyphs():
+        nonlocal atlas, cw, ch, ramp, lut
+        atlas, cw, ch, ramp = build_glyph_set(pygame, effective_charset(cfg), cfg["font_size"], ascii_ramp)
+        lut = make_lut(ramp)
+        layout(*screen.get_size())
+        run_log(f"glyph set: {effective_charset(cfg)}, font {cfg['font_size']}, cell {cw}x{ch}")
 
     def apply_height(height):
         nonlocal screen, windowed_size
@@ -767,11 +873,15 @@ def play_window(args):
         new = load_settings()
         changed = False
         fs = int(num(new.get("font_size"), 3, 40, cfg["font_size"]))
-        if fs != cfg["font_size"]:
-            cfg["font_size"] = fs
-            atlas, cw, ch = build_atlas(pygame, ramp, fs)
-            layout(*screen.get_size())
+        cs = str(new.get("charset") or cfg["charset"]).lower()
+        if cs not in JP_KINDS:
+            cs = cfg["charset"]
+        jp = int(num(new.get("japanese"), 0, 1, cfg["japanese"]))
+        if (fs, jp, cs if jp else "") != (cfg["font_size"], cfg["japanese"], cfg["charset"] if cfg["japanese"] else ""):
+            cfg["font_size"], cfg["japanese"], cfg["charset"] = fs, jp, cs
+            rebuild_glyphs()
             changed = True
+        cfg["charset"] = cs
         for key, lo, hi in (("brightness", 0.1, 3.0), ("glow", 0.0, 3.0), ("black_cutoff", 0, 100)):
             v = num(new.get(key), lo, hi, cfg[key])
             if abs(v - cfg[key]) > 1e-9:
@@ -1072,6 +1182,11 @@ def main():
                    help="characters from dark to light (default: a 21-char ramp)")
     p.add_argument("--black-cutoff", type=int,
                    help="pixels this dark (0-255) or darker stay empty instead of getting a symbol (default 16)")
+    p.add_argument("--japanese", action="store_true", default=None,
+                   help="window mode / export: draw with Japanese characters (kind: --charset)")
+    p.add_argument("--charset", choices=CHARSETS, default=None,
+                   help="window mode / export: ascii, kanji, katakana, hiragana or mix "
+                        "(anything but ascii also turns the japanese switch on)")
     p.add_argument("--boost", type=float, default=0.6,
                    help="0 = keep real color brightness, 1 = max brightness colors (default 0.6)")
     p.add_argument("--window", action="store_true",

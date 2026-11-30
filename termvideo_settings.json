@@ -1,10 +1,12 @@
 {
-  "font_size": 13,
+  "font_size": 5,
   "brightness": 1.0,
-  "glow": 1.0,
+  "glow": 3.0,
   "height": 1024,
-  "black_cutoff": 50,
+  "black_cutoff": 30,
   "frame": 0,
-  "ontop": 1,
-  "intro": 1
+  "ontop": 0,
+  "intro": 1,
+  "japanese": 1,
+  "charset": "mix"
 }

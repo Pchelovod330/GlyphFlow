@@ -12,12 +12,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+import unicodedata
 
 import cv2
 import numpy as np
 
-from termvideo import (DEFAULT_RAMP, DEFAULTS, DENSITY_SIZES, SETTINGS_FILE, enable_ansi_on_windows,
-                       load_settings, make_lut, save_settings)
+from termvideo import (DEFAULT_RAMP, DEFAULTS, DENSITY_SIZES, JP_FONTS, JP_KINDS, SETTINGS_FILE,
+                       build_jp_glyphs, enable_ansi_on_windows, load_settings, make_lut, save_settings)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAYER = os.path.join(HERE, "termvideo.py")
@@ -35,9 +36,13 @@ Commands
   7 / ontop       always on top on / off   (keeps the window above all other windows;
                                             also toggled with the T key in the window)
   8 / intro       appearance animation     (on / off: the picture fades and dissolves in)
+  9 / japanese    Japanese characters      (on / off: draw the picture with Japanese characters
+                                            instead of ASCII symbols; window mode and export)
+ 10 / charset     which Japanese characters (kanji, katakana, hiragana or mix; used when
+                                            japanese is on - turning it off keeps your choice)
 
   You can type a number and then the value, or everything at once:
-      density 8   brightness 130   glow 1.2   height 900   black 25   frame on   ontop on   intro off
+      density 8   brightness 130   glow 1.2   height 900   black 25   frame on   ontop on   intro off   japanese on   charset katakana
 
   play <file>     start the player in a window (you can drag a file in here)
   stop            close the player started from here
@@ -65,7 +70,8 @@ def bg(c):
 
 
 def visible_len(text):
-    return len(ANSI_RE.sub("", text))
+    """Printed width: Japanese characters take two terminal cells."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in ANSI_RE.sub("", text))
 
 
 def nearest_idx(values, v):
@@ -78,7 +84,10 @@ def get_cfg():
     for key in cfg:
         if key in s:
             try:
-                cfg[key] = float(s[key]) if key in ("brightness", "glow") else int(float(s[key]))
+                if key == "charset":
+                    cfg[key] = str(s[key]) if str(s[key]) in JP_KINDS else DEFAULTS["charset"]
+                else:
+                    cfg[key] = float(s[key]) if key in ("brightness", "glow") else int(float(s[key]))
             except (TypeError, ValueError):
                 pass
     return cfg
@@ -110,10 +119,46 @@ def sample_scene(w, h):
     return np.where(inside[..., None], sphere, background)
 
 
-def glyph_block(img, brightness=1.0, cutoff=0, boost=0.6):
-    """Render an RGB float image as colored characters (same rules as the player)."""
+_JP_RAMPS = {}
+_STATIC_RAMPS = {
+    "kanji": " 一二十土口日木火金雨魚魔鬱",
+    "katakana": " ・ーノヘニトスメマホヌ",
+    "hiragana": " ・ひへいくつこそたなぬ",
+    "mix": " ・ー一ノ十ニ口日木金雨魚鬱",
+}
+
+
+def jp_ramp(kind):
+    """Dark -> light ramp for a Japanese charset, ordered by the real ink coverage of your fonts
+    (same code the player uses). Falls back to a fixed list if pygame/fonts are unavailable."""
+    if kind not in _JP_RAMPS:
+        ramp = None
+        try:
+            import pygame
+            pygame.font.init()
+            res = build_jp_glyphs(pygame, kind, 12)
+            if res:
+                ramp = res[3]
+        except Exception:
+            ramp = None
+        _JP_RAMPS[kind] = ramp or _STATIC_RAMPS[kind]
+    return _JP_RAMPS[kind]
+
+
+def japanese_font_found():
+    try:
+        import pygame
+        pygame.font.init()
+        return pygame.font.match_font(JP_FONTS) is not None
+    except Exception:
+        return True                      # can't tell - don't nag
+
+
+def glyph_block(img, brightness=1.0, cutoff=0, boost=0.6, ramp=DEFAULT_RAMP, wide=False):
+    """Render an RGB float image as colored characters (same rules as the player).
+    wide=True: Japanese characters (each takes two terminal cells)."""
     h, w, _ = img.shape
-    lut = make_lut(DEFAULT_RAMP)
+    lut = make_lut(ramp)
     gray = (0.299 * img[..., 0] + 0.587 * img[..., 1] + 0.114 * img[..., 2]).astype(np.uint8)
     gi = lut[gray]
     mx = np.maximum(img.max(axis=2, keepdims=True), 1.0)
@@ -125,19 +170,23 @@ def glyph_block(img, brightness=1.0, cutoff=0, boost=0.6):
         for x in range(w):
             g = gi[y, x]
             if g == 0:
-                parts.append(" ")
+                parts.append("  " if wide else " ")
                 continue
             c = tuple(int(v) for v in apply_brightness(col[y, x], brightness))
             if c != prev:
                 parts.append(fg(c))
                 prev = c
-            parts.append(DEFAULT_RAMP[g])
+            parts.append(ramp[g])
         lines.append("".join(parts) + RESET)
     return lines
 
 
 def density_example(cfg):
     n = nearest_idx(DENSITY_SIZES, cfg["font_size"]) + 1             # 1..10
+    if cfg["japanese"]:                                              # square cells: as many rows as columns
+        cols = int(round(4 + 0.55 * (n - 1)))
+        return glyph_block(sample_scene(cols, cols), cfg["brightness"], cfg["black_cutoff"],
+                           ramp=jp_ramp(cfg["charset"]), wide=True)
     cols = int(round(8 + 1.2 * (n - 1)))
     rows = max(4, cols // 2)
     return glyph_block(sample_scene(cols, rows), cfg["brightness"], cfg["black_cutoff"])
@@ -245,6 +294,22 @@ def intro_example(cfg):
     return [fg((255, 255, 255)) + "████████████" + RESET + "  instantly"]
 
 
+def japanese_example(cfg):
+    if cfg["japanese"]:
+        word = {"kanji": "日本語", "katakana": "ビデオ", "hiragana": "ひらがな", "mix": "日本語ビデオ"}[cfg["charset"]]
+        return [fg((255, 170, 90)) + " ".join(word) + RESET + fg((150, 150, 150)) + "  instead of ASCII" + RESET]
+    return [fg((150, 150, 150)) + "ASCII symbols  " + RESET + fg((255, 170, 90)) + ".:-=+*#%@" + RESET]
+
+
+def charset_example(cfg):
+    ramp = jp_ramp(cfg["charset"])
+    n = len(ramp)
+    dim = 1.0 if cfg["japanese"] else 0.35
+    chars = "".join(fg((np.array([255, 170, 90]) * (0.25 + 0.75 * i / max(1, n - 1)) * dim)) + ch
+                    for i, ch in enumerate(ramp) if i > 0)
+    return [chars + RESET + ("" if cfg["japanese"] else fg((120, 120, 120)) + "  (japanese is off)" + RESET)]
+
+
 def build_rows(cfg, glow_px):
     dens = nearest_idx(DENSITY_SIZES, cfg["font_size"]) + 1
     rows = [
@@ -258,6 +323,8 @@ def build_rows(cfg, glow_px):
         (["6) frame       " + ("on (title bar)" if cfg["frame"] else "off (borderless)")], frame_example(cfg)),
         (["7) ontop       " + ("on" if cfg["ontop"] else "off")], ontop_example(cfg)),
         (["8) intro       " + ("on" if cfg["intro"] else "off")], intro_example(cfg)),
+        (["9) japanese    " + ("on" if cfg["japanese"] else "off")], japanese_example(cfg)),
+        (["10) charset    " + cfg["charset"]], charset_example(cfg)),
     ]
     return rows
 
@@ -305,6 +372,8 @@ def show_plain(cfg):
     print(f"  6) frame       {'on (title bar)' if cfg['frame'] else 'off (borderless window)'}")
     print(f"  7) ontop       {'on (above all windows)' if cfg['ontop'] else 'off'}")
     print(f"  8) intro       {'on (smooth appearance)' if cfg['intro'] else 'off'}")
+    print(f"  9) japanese    {'on' if cfg['japanese'] else 'off'}")
+    print(f" 10) charset     {cfg['charset']}  (kanji / katakana / hiragana / mix)")
     print()
 
 
@@ -349,6 +418,15 @@ def parse_black(text):
     return {"black_cutoff": n}
 
 
+def parse_charset(text):
+    v = text.lower().strip()
+    aliases = {"kana": "katakana", "jp": "kanji", "japanese": "kanji", "hieroglyphs": "kanji"}
+    v = aliases.get(v, v)
+    if v not in JP_KINDS:
+        raise ValueError("charset must be kanji, katakana, hiragana or mix")
+    return {"charset": v}
+
+
 def onoff(key):
     def parse(text):
         v = text.lower()
@@ -369,11 +447,15 @@ SETTINGS = {
     "6": ("frame", onoff("frame"), "Title bar on or off: "),
     "7": ("ontop", onoff("ontop"), "Always on top, on or off: "),
     "8": ("intro", onoff("intro"), "Appearance animation, on or off: "),
+    "9": ("japanese", onoff("japanese"), "Japanese characters, on or off: "),
+    "10": ("charset", parse_charset, "Characters (kanji, katakana, hiragana, mix): "),
 }
 NAMES = {name: key for key, (name, _, _) in SETTINGS.items()}
 NAMES["titlebar"] = "6"
 NAMES["top"] = "7"
 NAMES["animation"] = "8"
+NAMES["jp"] = "9"
+NAMES["kind"] = "10"
 
 
 def apply_change(key, raw):
@@ -486,6 +568,9 @@ def main():
             if apply_change(key, raw):
                 show(get_cfg())                      # the examples update right away
                 print("  Saved - a running player window updates within a second.")
+                if key in ("9", "10") and get_cfg()["japanese"] and not japanese_font_found():
+                    print("  Warning: no Japanese font found on this computer - the player will "
+                          "fall back to ASCII.")
         else:
             print(f"  Unknown command: {cmd}   (type 'help')")
 

@@ -1,12 +1,22 @@
-20:17:03  start: C:\Users\pchel\Videos\2026-11-29 18-39-47.mp4
-20:17:03  opened 1920x1080 @ 60 fps, frames=90709, image=False; pygame 2.6.1, opencv 5.1.0
-20:17:03  window (1820, 1024), frame=0, ontop=1, intro=1
-20:17:03  first frame drawn
-20:17:04  intro finished (fade=True)
-20:17:05  drag start
-20:17:05  drag end
-20:17:06  drag start
-20:17:06  drag end
-20:17:08  drag start
-20:17:08  drag end
-20:17:08  exit: Esc key
+22:47:46  start: C:\Iseedeadpeople apps\Zvzd\5f20981e7893544b08f6b39fac63d387_720w.mp4
+22:47:46  opened 720x486 @ 30 fps, frames=326, image=False; pygame 2.6.1, opencv 5.1.0
+22:47:46  window (1517, 1024), frame=0, ontop=0, intro=1
+22:47:46  first frame drawn
+22:47:47  intro finished (fade=True)
+22:48:07  settings file changed -> reloading
+22:48:07  glyph set: mix, font 15, cell 21x21
+22:48:09  settings file changed -> reloading
+22:48:09  glyph set: mix, font 5, cell 7x7
+22:48:12  settings file changed -> reloading
+22:48:12  glyph set: mix, font 13, cell 18x18
+22:48:17  settings file changed -> reloading
+22:48:22  settings file changed -> reloading
+22:48:33  settings file changed -> reloading
+22:48:36  settings file changed -> reloading
+22:48:40  settings file changed -> reloading
+22:48:50  settings file changed -> reloading
+22:48:57  settings file changed -> reloading
+22:49:05  settings file changed -> reloading
+22:49:09  settings file changed -> reloading
+22:49:09  glyph set: mix, font 5, cell 7x7
+22:49:23  exit: Esc key
