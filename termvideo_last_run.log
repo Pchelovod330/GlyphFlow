@@ -1,22 +1,23 @@
-22:47:46  start: C:\Iseedeadpeople apps\Zvzd\5f20981e7893544b08f6b39fac63d387_720w.mp4
-22:47:46  opened 720x486 @ 30 fps, frames=326, image=False; pygame 2.6.1, opencv 5.1.0
-22:47:46  window (1517, 1024), frame=0, ontop=0, intro=1
-22:47:46  first frame drawn
-22:47:47  intro finished (fade=True)
-22:48:07  settings file changed -> reloading
-22:48:07  glyph set: mix, font 15, cell 21x21
-22:48:09  settings file changed -> reloading
-22:48:09  glyph set: mix, font 5, cell 7x7
-22:48:12  settings file changed -> reloading
-22:48:12  glyph set: mix, font 13, cell 18x18
-22:48:17  settings file changed -> reloading
-22:48:22  settings file changed -> reloading
-22:48:33  settings file changed -> reloading
-22:48:36  settings file changed -> reloading
-22:48:40  settings file changed -> reloading
-22:48:50  settings file changed -> reloading
-22:48:57  settings file changed -> reloading
-22:49:05  settings file changed -> reloading
-22:49:09  settings file changed -> reloading
-22:49:09  glyph set: mix, font 5, cell 7x7
-22:49:23  exit: Esc key
+02:47:06  start: C:\Users\pchel\OneDrive\Desktop\Iseedeadpeople\rn_image_picker_lib_temp_aada36db-26cf-4d92-8afc-341e07edc9b8.jpg
+02:47:06  opened 736x773 @ 25 fps, frames=1, image=True; pygame 2.6.1, opencv 5.1.0
+02:47:06  window (974, 1024), frame=0, ontop=0, intro=1
+02:47:07  intro finished (fade=True)
+02:47:16  settings file changed -> reloading
+02:47:16  glyph set: mix, font 13, cell 18x18
+02:47:32  settings file changed -> reloading
+02:47:32  glyph set: mix, font 10, cell 14x14
+02:47:35  settings file changed -> reloading
+02:47:36  glyph set: mix, font 8, cell 11x11
+02:47:54  settings file changed -> reloading
+02:47:54  glyph set: ascii, font 8, cell 5x8
+02:48:00  settings file changed -> reloading
+02:48:00  glyph set: ascii, font 5, cell 3x5
+02:48:11  settings file changed -> reloading
+02:48:26  settings file changed -> reloading
+02:48:26  glyph set: mix, font 5, cell 7x7
+02:48:35  settings file changed -> reloading
+02:48:35  glyph set: mix, font 13, cell 18x18
+02:48:40  settings file changed -> reloading
+02:48:40  glyph set: mix, font 11, cell 15x15
+02:48:59  settings file changed -> reloading
+02:49:11  settings file changed -> reloading

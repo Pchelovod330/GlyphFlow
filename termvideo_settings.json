@@ -1,9 +1,9 @@
 {
-  "font_size": 5,
+  "font_size": 11,
   "brightness": 1.0,
   "glow": 3.0,
   "height": 1024,
-  "black_cutoff": 30,
+  "black_cutoff": 0,
   "frame": 0,
   "ontop": 0,
   "intro": 1,
